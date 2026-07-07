@@ -1,5 +1,5 @@
 ---
-title: "Data Fetching Patterns with React Query and Axios"
+title: "Data Fetching with React Query and Axios in LWS Portal"
 sidebarTitle: "Data Fetching"
 description: "LWS Job Portal uses TanStack React Query for caching, Axios with a custom instance for auth headers, and infinite queries for paginated job listings."
 ---
@@ -50,7 +50,7 @@ axiosInstance.interceptors.response.use(
   The response interceptor calls `authActions.logout()` on any `401` or `403`. This clears the query cache, removes the token from `localStorage`, and resets the store atomically — ensuring a seamlessly de-authenticated UI without any component needing to handle auth errors manually.
 </Note>
 
-The base URL is read from the Vite environment variable `VITE_API_BASE_URL`. Public endpoints (`getAllJobs`, `getJobBySlug`, `getCompanyBySlug`) use a plain `axios.get` with the URL constructed from `import.meta.env.VITE_API_BASE_URL`. Authenticated endpoints use `axiosInstance` directly with path-relative URLs.
+The `axiosInstance` base URL is hardcoded to `http://localhost:9000` and should be updated to match your deployment target. Public API modules (`jobApi.js`, `authApi.js`, `companyApi.js`) construct their full URLs from the Vite environment variable `import.meta.env.VITE_API_BASE_URL` and use a plain `axios` instance. Authenticated endpoints use `axiosInstance` directly with path-relative URLs (e.g., `"/api/users/profile"`).
 
 ---
 

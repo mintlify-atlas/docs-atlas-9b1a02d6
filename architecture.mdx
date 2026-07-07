@@ -1,5 +1,5 @@
 ---
-title: "LWS Job Portal Architecture and Project Structure"
+title: "LWS Job Portal: Architecture and Full Project Structure"
 sidebarTitle: "Architecture"
 description: "Explore the LWS Job Portal monorepo layout, frontend component organization, backend route/controller/model pattern, and data flow between layers."
 ---
@@ -17,9 +17,9 @@ lws-job-portal/
 │   ├── services/           # Axios instances, API modules, query options
 │   ├── store/              # Custom Pub-Sub global state store
 │   ├── hooks/              # Shared custom React hooks
-│   ├── layouts/            # MainLayout and shell components
-│   ├── providers/          # React context providers
-│   ├── context/            # Raw React context definitions
+│   ├── layouts/            # MainLayout shell component
+│   ├── providers/          # QueryObjectProvider and other React providers
+│   ├── context/            # Raw React context definitions (QueryObjectContext, authContext)
 │   ├── data/               # Static option data for filters and forms
 │   └── utils/              # Pure helper functions
 ├── public/                 # Static assets served by Vite
@@ -75,7 +75,7 @@ UI components follow a **domain-driven** folder structure:
 </Accordion>
 
 <Accordion title="layout/">
-  Shell components: `MainLayout`, `Header`, `Footer`, `RootFallback`. The `Header` renders a different navbar (`LoggedinJobSeekerNavbar` or `LoggedinCompanyNavbar`) based on the authenticated user's role, read from the custom store via `useAuth`.
+  Shell components: `Header`, `Footer`, `RootFallback`, and `NavigationProgressBar`. The `Header` renders a different navbar component (`LoggedinJobSeekerNavbar` from `jobSeeker/` or `LoggedinCompanyNavbar` from `company/`) based on the authenticated user's role, read from the custom store via `useAuth`. Note: `MainLayout.jsx` lives at `src/layouts/MainLayout.jsx`, not inside this subfolder.
 </Accordion>
 
 <Accordion title="skeletons/">

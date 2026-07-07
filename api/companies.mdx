@@ -1,7 +1,7 @@
 ---
 title: "Companies API: Profiles, Jobs, and Dashboard Stats"
 sidebarTitle: "Companies"
-description: "REST endpoints for company profiles — get and update profile, upload logo, fetch posted jobs, list applicants, retrieve dashboard stats, and public slug lookup."
+description: "REST endpoints for companies — update profile, upload logo, paginate posted jobs, browse all applicants, and view real-time dashboard statistics."
 ---
 
 The Companies API covers everything an employer needs to manage their presence on LWS Job Portal. Private endpoints (protected by `COMPANY` role auth) let a company read and update its own profile, upload a logo, paginate through posted jobs with status and search filters, browse all applicants across every listing, and retrieve real-time dashboard statistics. Two fully public endpoints serve the candidate-facing experience: a slug-based company profile lookup that includes active job listings, and a separate endpoint that streams only open positions for a given company slug.
@@ -345,7 +345,7 @@ No parameters.
     <ResponseField name="activeJobs" type="integer">Jobs currently with `status = Active`.</ResponseField>
     <ResponseField name="totalApplicants" type="integer">Count of unique users who have applied to any of this company's jobs.</ResponseField>
     <ResponseField name="totalApplications" type="integer">Total number of individual application submissions.</ResponseField>
-    <ResponseField name="pendingReviews" type="integer">Applications with status `New` or `Pending`.</ResponseField>
+    <ResponseField name="pendingReviews" type="integer">Applications with status `New` (submitted but not yet reviewed).</ResponseField>
     <ResponseField name="shortLists" type="integer">Applications with status `Shortlisted`.</ResponseField>
   </Expandable>
 </ResponseField>

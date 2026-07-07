@@ -18,16 +18,16 @@ Every feature, route, and API endpoint is scoped to one or both of these roles, 
 ## Key Features
 
 <CardGroup cols={2}>
-  <Card title="Job Seeker Features" icon="user">
+  <Card title="Job Seeker Features" icon="user" href="/job-seekers/search-and-apply">
     Advanced job search and filtering, infinite scroll powered by `useInfiniteQuery`, real-time application tracking, profile management, and personalized job recommendations — all optimized with a custom `useDebounce` hook.
   </Card>
-  <Card title="Company Features" icon="building">
+  <Card title="Company Features" icon="building" href="/companies/dashboard">
     A full job management dashboard for posting and editing listings, an applicant tracking system with cover letter previews, and a public company profile showcasing culture, social links, and open roles.
   </Card>
-  <Card title="Auth & Routing" icon="shield-check">
+  <Card title="Auth & Routing" icon="shield-check" href="/technical/routing">
     Role-based authentication with separate login and registration flows for users and companies. Protected navigation is enforced via `RoleBasedRoute` on the frontend and `protect`/`authorize` middleware on the backend.
   </Card>
-  <Card title="Performance & UX" icon="bolt">
+  <Card title="Performance & UX" icon="bolt" href="/technical/state-management">
     Skeleton loading states replace spinners, toast notifications confirm every action, and React Router v7 loaders prefetch data before a page renders to eliminate layout shifts.
   </Card>
 </CardGroup>

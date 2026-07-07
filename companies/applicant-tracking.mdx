@@ -35,8 +35,8 @@ Four action buttons are available directly on every card:
 
 The filter sidebar on the left of the applicants grid lets you narrow the list before it loads:
 
-- **Filter by status** — select one or more of `New`, `Shortlisted`, `Interviewed`, `Rejected`, `Hired`.
-- **Filter by date applied** — `Last 7 Days`, `Last 30 Days`, or `Last 3 Months`.
+- **Filter by status** — select one or more of `All`, `New`, `Interviewed`, `Shortlisted`, `Rejected`, `Hired`.
+- **Filter by date applied** — `Last 7 Days`, `Last 30 Days`, or `3 Months`.
 - **Filter by experience level** — one or more of `Entry`, `Mid`, `Senior`, `Expert`, `Lead`.
 - **Search by name** — case-insensitive name match applied server-side.
 - **Sort** — `Newest` (default) or `Oldest` by application date.
@@ -44,7 +44,7 @@ The filter sidebar on the left of the applicants grid lets you narrow the list b
 All filters are applied as query parameters on `GET /api/companies/applicants`.
 
 ```http
-GET /api/companies/applicants?status=Shortlisted,New&date=last+7+days&sort=newest
+GET /api/companies/applicants?status=Shortlisted,New&date=last+7+days&sort=newest&search=John
 ```
 
 ## Application Statuses
@@ -121,7 +121,7 @@ GET /api/companies/applicants
   ?page=1
   &limit=10
   &status=New,Shortlisted
-  &date=last+30+days
+  &date=last+30+days     # values: last+7+days | last+30+days | 3+months
   &experienceLevel=Mid,Senior
   &search=John
   &sort=newest

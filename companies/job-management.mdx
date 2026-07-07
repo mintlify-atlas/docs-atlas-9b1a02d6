@@ -26,8 +26,8 @@ A checkbox at the start of every row (and a "select all" checkbox in the header)
 The search and filter bar above the table lets you narrow results before they hit the API:
 
 - **Search by title** — performs a case-insensitive `LIKE` match on the job title.
-- **Filter by status** — choose from `All Status`, `Active`, `Closed`, or `Archived`.
-- **Sort** — `Newest` (default, `createdAt DESC`) or `Oldest` (`createdAt ASC`).
+- **Filter by status** — choose from `All Status`, `Active`, `Archived`, or `Closed`.
+- **Sort** — `Newest First` (default, `createdAt DESC`) or `Oldest First` (`createdAt ASC`).
 
 Changing any filter resets the pagination back to page 1 automatically.
 
@@ -58,8 +58,8 @@ Click the **Create New Job** button at the top-right of the Manage Jobs page to 
     - **Job Title** *(required)* — e.g. `Senior Full Stack Developer`
     - **Job Type** *(required)* — one of `Full-time`, `Part-time`, `Contract`, `Freelance`, `Internship`
     - **Work Mode** *(required)* — `Remote`, `On-site`, or `Hybrid`
-    - **Category** — `Engineering`, `Design`, `Product`, `Marketing`, `Sales`, `HR`, `Finance`, or `Other`
-    - **Experience Level** — `Entry`, `Mid`, `Senior`, `Expert`, or `Lead`
+    - **Category** *(required)* — `Engineering`, `Design`, `Product`, `Marketing`, `Sales`, `HR`, `Finance`, or `Other`
+    - **Experience Level** *(required)* — `Entry`, `Mid`, `Senior`, `Expert`, or `Lead`
   </Step>
   <Step title="Set Location and Compensation">
     Fill in the **Location & Compensation** section:
@@ -96,8 +96,8 @@ Click the **Create New Job** button at the top-right of the Manage Jobs page to 
   "type": "Full-time",                          // required | Full-time | Part-time | Contract | Freelance | Internship
   "workMode": "Remote",                         // required | Remote | On-site | Hybrid
   "location": "San Francisco",                  // required
-  "category": "Engineering",                    // Engineering | Design | Product | Marketing | Sales | HR | Finance | Other
-  "experienceLevel": "Senior",                  // Entry | Mid | Senior | Expert | Lead
+  "category": "Engineering",                    // required | Engineering | Design | Product | Marketing | Sales | HR | Finance | Other
+  "experienceLevel": "Senior",                  // required | Entry | Mid | Senior | Expert | Lead
   "salaryMin": 100000,                          // required
   "salaryMax": 150000,                          // required; must be > salaryMin
   "salaryPeriod": "Yearly",                     // required | Hourly | Daily | Weekly | Monthly | Yearly
@@ -149,7 +149,7 @@ When one or more rows are selected via their checkboxes, the **Bulk Actions** ba
     { "status": "Active" }
     ```
   </Tab>
-  <Tab title="Close">
+  <Tab title="Closed">
     Sets all selected jobs to `Closed` status. Closed jobs are no longer visible on the public job board and stop accepting applications.
 
     ```http
@@ -157,7 +157,7 @@ When one or more rows are selected via their checkboxes, the **Bulk Actions** ba
     { "status": "Closed" }
     ```
   </Tab>
-  <Tab title="Archive">
+  <Tab title="Archived">
     Sets all selected jobs to `Archived` status. Archived jobs are hidden from the recruiter table by default and fully invisible to job seekers.
 
     ```http

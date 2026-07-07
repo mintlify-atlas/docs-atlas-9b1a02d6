@@ -1,14 +1,14 @@
 ---
 title: "Track and Manage Job Applications on LWS Job Portal"
 sidebarTitle: "Applications"
-description: "View submitted applications, check real-time status updates from companies, filter by status, and withdraw applications from your job seeker dashboard."
+description: "View submitted applications, check real-time status updates from companies, filter by status, sort by date, and withdraw applications on LWS Job Portal."
 ---
 
-Every application you submit on LWS Job Portal is logged and accessible in one dedicated place. The applications page gives you a complete record of every role you have applied to, the date you applied, and the current status set by the hiring company. You can filter the list to focus on a particular status, and withdraw any application at any time with a single click — no need to contact the company directly.
+Every application you submit on LWS Job Portal is logged and accessible in one dedicated place. The applications page gives you a complete record of every role you have applied to, the date you applied, and the current status set by the hiring company. You can filter the list to focus on a particular status, sort by date, and withdraw any application at any time with a single click — no need to contact the company directly.
 
 ## Applications Page
 
-Navigate to `/jobseeker-applications` to see your full applications history. The page header shows the total number of applications on record (e.g., "12 applications") and provides filter controls to narrow the list.
+Navigate to `/jobseeker-applications` to see your full applications history. The page header shows the total number of applications on record (e.g., "12 applications") and provides filter and sort controls to narrow the list.
 
 ### Application Card
 
@@ -29,14 +29,17 @@ Each entry in the list is rendered as a card containing:
 The status of each application is set and updated by the hiring company from their own dashboard. As a job seeker you can see the current status but cannot change it yourself.
 
 <Tabs>
-  <Tab title="Pending">
-    **Pending** is the initial status assigned to every new application at the moment of submission. It means the company has received your application but has not yet reviewed it. Most applications start here and may stay in this state for several days depending on the volume of applicants.
-  </Tab>
-  <Tab title="Reviewed">
-    **Reviewed** means a recruiter or hiring manager at the company has opened and read your application. Your profile and resume have been seen, but no decision has been made yet. Being reviewed is a positive sign that your application passed initial screening.
+  <Tab title="New">
+    **New** is the initial status assigned to every application at the moment of submission. It means the company has received your application but has not yet reviewed it. Most applications start here and may stay in this state for several days depending on the volume of applicants.
   </Tab>
   <Tab title="Shortlisted">
     **Shortlisted** means the company has selected your application as one of their top candidates and intends to move forward with you. You can expect to hear from them soon regarding next steps such as an interview or assessment.
+  </Tab>
+  <Tab title="Interviewed">
+    **Interviewed** means the company has moved your application to the interview stage. Your profile and resume have been reviewed and the hiring team wants to speak with you directly.
+  </Tab>
+  <Tab title="Hired">
+    **Hired** means the company has made you an offer and has marked your application as successful. Congratulations — the role is yours.
   </Tab>
   <Tab title="Rejected">
     **Rejected** means the company has decided not to proceed with your application for this particular role. This does not prevent you from applying to other positions at the same company or to similar roles elsewhere on the portal.
@@ -56,9 +59,10 @@ The filter controls at the top of the applications list let you focus on a speci
 | Filter | Shows |
 |---|---|
 | **All** | Every application regardless of status |
-| **Pending** | Applications awaiting company review |
-| **Reviewed** | Applications the company has opened |
+| **New** | Applications awaiting company review |
 | **Shortlisted** | Applications selected as top candidates |
+| **Interviewed** | Applications that have reached the interview stage |
+| **Hired** | Applications that resulted in a job offer |
 | **Rejected** | Applications that did not progress |
 
 Selecting a filter appends a `status` query parameter to the API request:
@@ -68,6 +72,29 @@ GET /api/applications/my-applications?status=Shortlisted
 ```
 
 Switching back to **All** removes the filter and returns the complete list.
+
+---
+
+## Sorting Applications
+
+Use the sort control alongside the status filter to change the order in which your applications are listed.
+
+| Option | Behaviour |
+|---|---|
+| **Newest First** | Most recently submitted applications appear at the top (default) |
+| **Oldest First** | Earliest submitted applications appear at the top |
+
+Selecting a sort option appends a `sort` query parameter to the API request:
+
+```
+GET /api/applications/my-applications?sort=Oldest+First
+```
+
+You can combine filtering and sorting at the same time:
+
+```
+GET /api/applications/my-applications?status=New&sort=Oldest+First
+```
 
 ---
 
@@ -117,12 +144,8 @@ GET /api/jobs/recommendations
 
 Click any recommended job card to open the full job details page and apply directly.
 
-### Recent Jobs
-
-The dashboard also surfaces recently posted jobs from across the platform, keeping you informed of new opportunities even when you are not actively searching.
-
 <Tip>
-  Applications submitted within 24 hours of a job being posted have a significantly higher response rate. Check the dashboard's Recent Jobs widget regularly to catch new listings early.
+  Applications submitted within 24 hours of a job being posted have a significantly higher response rate. Check the dashboard's Recommended for You widget regularly to catch new listings early.
 </Tip>
 
 ---
@@ -138,7 +161,7 @@ The dashboard also surfaces recently posted jobs from across the platform, keepi
 </Accordion>
 
 <Accordion title="How are application statuses updated?">
-  Statuses are updated exclusively by the hiring company from their recruiter dashboard. When a company reviews, shortlists, or rejects your application, they change the status on their end and the change is reflected immediately on your applications page the next time you load or refresh it. You will not receive an automated email notification — check your applications page regularly to monitor progress.
+  Statuses are updated exclusively by the hiring company from their recruiter dashboard. When a company shortlists, interviews, hires, or rejects your application, they change the status on their end and the change is reflected immediately on your applications page the next time you load or refresh it. You will not receive an automated email notification — check your applications page regularly to monitor progress.
 </Accordion>
 
 ---

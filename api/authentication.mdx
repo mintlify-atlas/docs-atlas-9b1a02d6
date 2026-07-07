@@ -1,7 +1,7 @@
 ---
 title: "Authentication API: Register, Login, and Session"
 sidebarTitle: "Authentication"
-description: "LWS Job Portal uses JWT Bearer tokens for authentication. Register as a job seeker or company, then pass the token in the Authorization header on protected routes."
+description: "LWS Job Portal uses JWT Bearer tokens. Register as a USER or COMPANY and pass the token in the Authorization header on every protected route."
 ---
 
 LWS Job Portal uses **JSON Web Tokens (JWT)** for stateless authentication. Every account belongs to one of two roles — `USER` (job seekers) and `COMPANY` (employers) — and each role unlocks different API capabilities. After registering or logging in, you receive a signed 30-day token that must accompany every request to a protected endpoint via the `Authorization: Bearer <token>` header. The frontend stores this token in `localStorage` and attaches it automatically. Server-side, the `protect` middleware validates the token and populates `req.user` or `req.company`, while `authorize(role)` enforces role-level access control.
@@ -51,7 +51,8 @@ LWS Job Portal uses **JSON Web Tokens (JWT)** for stateless authentication. Ever
   **Failure responses:**
   - `401 Not authorized, no token` — header missing
   - `401 Not authorized, token failed` — token invalid or expired
-  - `401 Not authorized, user not found` — token valid but account deleted
+  - `401 Not authorized, user not found` — token valid but user account deleted
+  - `401 Not authorized, company not found` — token valid but company account deleted
 </Accordion>
 
 <Accordion title="authorize(role) — enforces role-level access">
@@ -327,5 +328,6 @@ curl https://api.example.com/api/auth/me \
 | `400`  | `Invalid credentials`                | Email not found or password mismatch on login             |
 | `401`  | `Not authorized, no token`           | `Authorization` header missing                            |
 | `401`  | `Not authorized, token failed`       | Token is malformed, expired, or signed with wrong secret  |
-| `401`  | `Not authorized, user not found`     | Token valid but the account has been deleted              |
+| `401`  | `Not authorized, user not found`     | Token valid but the USER account has been deleted         |
+| `401`  | `Not authorized, company not found`  | Token valid but the COMPANY account has been deleted      |
 | `403`  | `User role X is not authorized…`     | Token role does not match the route's `authorize()` guard |
