@@ -1,0 +1,493 @@
+---
+title: "Companies API: Profiles, Jobs, and Dashboard Stats"
+sidebarTitle: "Companies"
+description: "REST endpoints for company profiles — get and update profile, upload logo, fetch posted jobs, list applicants, retrieve dashboard stats, and public slug lookup."
+---
+
+The Companies API covers everything an employer needs to manage their presence on LWS Job Portal. Private endpoints (protected by `COMPANY` role auth) let a company read and update its own profile, upload a logo, paginate through posted jobs with status and search filters, browse all applicants across every listing, and retrieve real-time dashboard statistics. Two fully public endpoints serve the candidate-facing experience: a slug-based company profile lookup that includes active job listings, and a separate endpoint that streams only open positions for a given company slug.
+
+<Note>
+  A company's `slug` is auto-generated from its `name` at registration and is used as the canonical URL identifier on public-facing routes. If the generated slug is already taken, a numeric suffix is appended (e.g. `acme-corp-2`).
+</Note>
+
+---
+
+## Company Object
+
+<ResponseField name="id" type="string (UUID)">Unique company identifier.</ResponseField>
+<ResponseField name="name" type="string">Company display name.</ResponseField>
+<ResponseField name="slug" type="string">URL-safe unique slug (e.g. `acme-corp`).</ResponseField>
+<ResponseField name="email" type="string">Primary account email.</ResponseField>
+<ResponseField name="role" type="string">Always `COMPANY`.</ResponseField>
+<ResponseField name="industry" type="string">Industry sector (e.g. `"Engineering"`, `"Finance"`).</ResponseField>
+<ResponseField name="description" type="string (text)">Company overview or about section.</ResponseField>
+<ResponseField name="location" type="string">General location string (for backwards compatibility).</ResponseField>
+<ResponseField name="city" type="string">City.</ResponseField>
+<ResponseField name="state" type="string">State or province.</ResponseField>
+<ResponseField name="country" type="string">Country.</ResponseField>
+<ResponseField name="phone" type="string">Contact phone number.</ResponseField>
+<ResponseField name="websiteUrl" type="string">Company website URL.</ResponseField>
+<ResponseField name="hrEmail" type="string">HR-specific contact email.</ResponseField>
+<ResponseField name="infoEmail" type="string">General information email.</ResponseField>
+<ResponseField name="logoUrl" type="string">Server-relative path to the company logo (e.g. `/uploads/logos/acme.png`).</ResponseField>
+<ResponseField name="employeeCount" type="string">Headcount range (e.g. `"50-200"`).</ResponseField>
+<ResponseField name="foundedYear" type="integer">Year the company was founded.</ResponseField>
+<ResponseField name="socialLinks" type="object">JSON object with social media URLs (e.g. `{ "linkedin": "...", "twitter": "...", "facebook": "..." }`).</ResponseField>
+<ResponseField name="createdAt" type="string (ISO 8601)">Account creation timestamp.</ResponseField>
+<ResponseField name="updatedAt" type="string (ISO 8601)">Last-updated timestamp.</ResponseField>
+
+---
+
+## Endpoints
+
+### GET /api/companies/profile
+
+Fetch the full profile of the currently authenticated company. The `password` field is excluded.
+
+**Auth:** Required — Bearer token (`COMPANY` role)
+
+#### Request
+
+No parameters. Company identity is resolved from the JWT.
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` on success.</ResponseField>
+<ResponseField name="data" type="object">Full Company object (password excluded).</ResponseField>
+
+#### Example
+
+```bash
+curl https://api.example.com/api/companies/profile \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+    "name": "Acme Corp",
+    "slug": "acme-corp",
+    "email": "hr@acme.com",
+    "role": "COMPANY",
+    "industry": "Engineering",
+    "description": "Building the future of software.",
+    "city": "Dhaka",
+    "country": "Bangladesh",
+    "employeeCount": "50-200",
+    "foundedYear": 2015,
+    "logoUrl": "/uploads/logos/acme.png",
+    "websiteUrl": "https://acme.example.com",
+    "socialLinks": {
+      "linkedin": "https://linkedin.com/company/acme-corp"
+    },
+    "createdAt": "2024-01-10T08:00:00.000Z",
+    "updatedAt": "2024-06-01T10:00:00.000Z"
+  }
+}
+```
+
+---
+
+### PUT /api/companies/profile
+
+Update the authenticated company's profile. Only fields included in the request body are changed; omitted fields retain their current values.
+
+**Auth:** Required — Bearer token (`COMPANY` role)
+
+#### Request
+
+<ParamField body="name" type="string">Updated company name.</ParamField>
+<ParamField body="industry" type="string">Industry sector.</ParamField>
+<ParamField body="description" type="string">Company overview.</ParamField>
+<ParamField body="location" type="string">General location string.</ParamField>
+<ParamField body="city" type="string">City.</ParamField>
+<ParamField body="state" type="string">State or province.</ParamField>
+<ParamField body="country" type="string">Country.</ParamField>
+<ParamField body="phone" type="string">Contact phone number.</ParamField>
+<ParamField body="websiteUrl" type="string">Company website URL.</ParamField>
+<ParamField body="employeeCount" type="string">Headcount range (e.g. `"50-200"`).</ParamField>
+<ParamField body="foundedYear" type="integer">Year founded.</ParamField>
+<ParamField body="hrEmail" type="string">HR contact email.</ParamField>
+<ParamField body="infoEmail" type="string">General information email.</ParamField>
+<ParamField body="socialLinks" type="object">JSON object with social URLs, e.g. `{ "linkedin": "...", "twitter": "..." }`.</ParamField>
+<ParamField body="logoUrl" type="string">Manually set logo URL (prefer the `/logo` upload endpoint instead).</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` on successful update.</ResponseField>
+<ResponseField name="data" type="object">Updated Company object (password excluded).</ResponseField>
+
+#### Example
+
+```bash
+curl -X PUT https://api.example.com/api/companies/profile \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "description": "We build innovative enterprise software solutions.",
+    "employeeCount": "200-500",
+    "foundedYear": 2015,
+    "websiteUrl": "https://acme.example.com",
+    "socialLinks": {
+      "linkedin": "https://linkedin.com/company/acme-corp",
+      "twitter": "https://twitter.com/acmecorp"
+    }
+  }'
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+    "name": "Acme Corp",
+    "description": "We build innovative enterprise software solutions.",
+    "employeeCount": "200-500",
+    "foundedYear": 2015,
+    "updatedAt": "2024-07-01T11:00:00.000Z"
+  }
+}
+```
+
+---
+
+### POST /api/companies/logo
+
+Upload a company logo image. Uses `multipart/form-data` with the file under the field name `logo`. The image is stored under `/uploads/logos/`. If the company already has a logo, the old file is deleted from disk before the new one is saved.
+
+**Auth:** Required — Bearer token (`COMPANY` role)
+
+#### Request
+
+<ParamField body="logo" type="file" required>
+  The logo image file (JPEG, PNG, etc.). Use `Content-Type: multipart/form-data`.
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` on successful upload.</ResponseField>
+<ResponseField name="message" type="string">`"Logo uploaded successfully"`</ResponseField>
+<ResponseField name="data" type="object">Updated Company object (password excluded), including the new `logoUrl`.</ResponseField>
+
+#### Example
+
+```bash
+curl -X POST https://api.example.com/api/companies/logo \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -F "logo=@/path/to/acme-logo.png"
+```
+
+```json
+{
+  "success": true,
+  "message": "Logo uploaded successfully",
+  "data": {
+    "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+    "name": "Acme Corp",
+    "logoUrl": "/uploads/logos/1717700000000-acme-logo.png",
+    "updatedAt": "2024-06-06T15:13:20.000Z"
+  }
+}
+```
+
+---
+
+### GET /api/companies/jobs
+
+Retrieve a paginated list of jobs posted by the authenticated company. Supports filtering by status, title search, and sort order.
+
+**Auth:** Required — Bearer token (`COMPANY` role)
+
+#### Request
+
+<ParamField query="page" type="integer" default="1">Page number.</ParamField>
+<ParamField query="limit" type="integer" default="10">Results per page.</ParamField>
+<ParamField query="search" type="string">Case-insensitive title search. Example: `search=react`.</ParamField>
+<ParamField query="status" type="string">
+  Filter by job lifecycle status. Must be exactly `Active`, `Closed`, or `Archived`. Omit to return all statuses. Sending an invalid value returns `400`.
+</ParamField>
+<ParamField query="sort" type="string">
+  Sort order — `newest` (default, `createdAt DESC`) or `oldest` (`createdAt ASC`).
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` on success.</ResponseField>
+<ResponseField name="count" type="integer">Total matching jobs (for pagination).</ResponseField>
+<ResponseField name="totalPages" type="integer">Total pages.</ResponseField>
+<ResponseField name="currentPage" type="integer">Current page number.</ResponseField>
+<ResponseField name="data" type="array">Array of job objects, each with an `applicants` count.</ResponseField>
+
+#### Example
+
+```bash
+curl "https://api.example.com/api/companies/jobs?status=Active&sort=newest&page=1" \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```json
+{
+  "success": true,
+  "count": 8,
+  "totalPages": 1,
+  "currentPage": 1,
+  "data": [
+    {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+      "title": "Senior React Developer",
+      "slug": "senior-react-developer",
+      "status": "Active",
+      "type": "Full-time",
+      "applicants": 14,
+      "createdAt": "2024-06-01T08:00:00.000Z"
+    }
+  ]
+}
+```
+
+---
+
+### GET /api/companies/applicants
+
+Retrieve a paginated list of **all applicants** across every job posted by the authenticated company. Supports filtering by application status, applicant experience level, applicant name search, and applied date range.
+
+**Auth:** Required — Bearer token (`COMPANY` role)
+
+#### Request
+
+<ParamField query="page" type="integer" default="1">Page number.</ParamField>
+<ParamField query="limit" type="integer" default="10">Results per page.</ParamField>
+<ParamField query="status" type="string">
+  Comma-separated application statuses (case-insensitive). Mapped to: `New`, `Shortlisted`, `Interviewed`, `Rejected`, `Hired`. Example: `status=shortlisted,interviewed`.
+</ParamField>
+<ParamField query="experienceLevel" type="string">
+  Comma-separated experience levels (case-insensitive). Mapped to: `Entry`, `Mid`, `Senior`, `Expert`, `Lead`.
+</ParamField>
+<ParamField query="search" type="string">Filter by applicant name (partial match).</ParamField>
+<ParamField query="date" type="string">
+  Applied-date window. Accepted values:
+  - `last 7 days`
+  - `last 30 days`
+  - `3 months`
+
+  Omit for no date restriction.
+</ParamField>
+<ParamField query="sort" type="string">
+  `newest` (default) or `oldest` — sorts by application `createdAt`.
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` on success.</ResponseField>
+<ResponseField name="count" type="integer">Total matching applications.</ResponseField>
+<ResponseField name="totalPages" type="integer">Total pages.</ResponseField>
+<ResponseField name="currentPage" type="integer">Current page.</ResponseField>
+<ResponseField name="data" type="array">
+  Array of Application objects, each with a nested `user` object (`id`, `name`, `email`, `experienceLevel`, `profilePictureUrl`) and a nested `job` object (`id`, `title`, `slug`).
+</ResponseField>
+
+#### Example
+
+```bash
+curl "https://api.example.com/api/companies/applicants?status=shortlisted&experienceLevel=senior&page=1" \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```json
+{
+  "success": true,
+  "count": 3,
+  "totalPages": 1,
+  "currentPage": 1,
+  "data": [
+    {
+      "id": "e5f6a7b8-c9d0-1234-efab-345678901234",
+      "status": "Shortlisted",
+      "coverLetter": "I am excited to apply for this role...",
+      "createdAt": "2024-06-15T09:00:00.000Z",
+      "user": {
+        "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+        "name": "Jane Doe",
+        "email": "jane@example.com",
+        "experienceLevel": "Senior",
+        "profilePictureUrl": "/uploads/profiles/avatar.jpg"
+      },
+      "job": {
+        "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+        "title": "Senior React Developer",
+        "slug": "senior-react-developer"
+      }
+    }
+  ]
+}
+```
+
+---
+
+### GET /api/companies/dashboard/stats
+
+Return aggregate statistics for the authenticated company's recruiting activity. Counts are computed in real time from the database.
+
+**Auth:** Required — Bearer token (`COMPANY` role)
+
+#### Request
+
+No parameters.
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` on success.</ResponseField>
+<ResponseField name="data" type="object">
+  <Expandable title="data fields">
+    <ResponseField name="totalJobs" type="integer">Total number of jobs ever posted by the company (all statuses).</ResponseField>
+    <ResponseField name="activeJobs" type="integer">Jobs currently with `status = Active`.</ResponseField>
+    <ResponseField name="totalApplicants" type="integer">Count of unique users who have applied to any of this company's jobs.</ResponseField>
+    <ResponseField name="totalApplications" type="integer">Total number of individual application submissions.</ResponseField>
+    <ResponseField name="pendingReviews" type="integer">Applications with status `New` or `Pending`.</ResponseField>
+    <ResponseField name="shortLists" type="integer">Applications with status `Shortlisted`.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Example
+
+```bash
+curl https://api.example.com/api/companies/dashboard/stats \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "totalJobs": 12,
+    "activeJobs": 5,
+    "totalApplicants": 87,
+    "totalApplications": 104,
+    "pendingReviews": 43,
+    "shortLists": 18
+  }
+}
+```
+
+---
+
+### GET /api/companies/:slug
+
+Fetch a public company profile by slug. Returns the full Company object (password excluded) together with an embedded array of active job listings — each with an `applicants` count.
+
+**Auth:** None
+
+#### Request
+
+<ParamField path="slug" type="string" required>
+  The company's URL slug (e.g. `acme-corp`).
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` when the company is found.</ResponseField>
+<ResponseField name="data" type="object">
+  Company object (password excluded) with a nested `jobs` array containing only `Active` listings. Each job includes a nested `company` object and an `applicants` count.
+</ResponseField>
+
+#### Example
+
+```bash
+curl https://api.example.com/api/companies/acme-corp
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+    "name": "Acme Corp",
+    "slug": "acme-corp",
+    "industry": "Engineering",
+    "description": "Building the future of software.",
+    "logoUrl": "/uploads/logos/acme.png",
+    "employeeCount": "200-500",
+    "foundedYear": 2015,
+    "jobs": [
+      {
+        "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+        "title": "Senior React Developer",
+        "slug": "senior-react-developer",
+        "type": "Full-time",
+        "workMode": "Remote",
+        "applicants": 14
+      }
+    ]
+  }
+}
+```
+
+---
+
+### GET /api/companies/:slug/jobs
+
+Return only the **active** open positions for a company, identified by slug. Unlike the embedded `jobs` array on `/api/companies/:slug`, this endpoint streams a standalone list and is optimised for paginated job boards.
+
+**Auth:** None
+
+#### Request
+
+<ParamField path="slug" type="string" required>
+  The company's URL slug.
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` on success.</ResponseField>
+<ResponseField name="count" type="integer">Number of active positions returned.</ResponseField>
+<ResponseField name="data" type="array">
+  Array of active job objects, each with a nested `company` object (`name`, `logoUrl`, `location`, `slug`) and an `applicants` count. Sorted by `createdAt DESC`.
+</ResponseField>
+
+#### Example
+
+```bash
+curl https://api.example.com/api/companies/acme-corp/jobs
+```
+
+```json
+{
+  "success": true,
+  "count": 3,
+  "data": [
+    {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+      "title": "Senior React Developer",
+      "slug": "senior-react-developer",
+      "type": "Full-time",
+      "workMode": "Remote",
+      "location": "Dhaka, Bangladesh",
+      "experienceLevel": "Senior",
+      "salaryMin": 80000,
+      "salaryMax": 120000,
+      "applicants": 14,
+      "company": {
+        "name": "Acme Corp",
+        "logoUrl": "/uploads/logos/acme.png",
+        "location": "Dhaka",
+        "slug": "acme-corp"
+      }
+    }
+  ]
+}
+```
+
+---
+
+## Error Reference
+
+| Status | Message                                   | Cause                                              |
+| ------ | ----------------------------------------- | -------------------------------------------------- |
+| `400`  | `Please upload a file`                    | Logo upload request sent without a file            |
+| `400`  | `Invalid status. Allowed: Active, …`      | `status` query param does not match the enum       |
+| `400`  | `Invalid sort parameter. Allowed: …`      | `sort` value not `newest` or `oldest`              |
+| `401`  | `Not authorized, no token`                | Missing `Authorization` header on protected route  |
+| `403`  | `User role USER is not authorized…`       | `USER` token used on a `COMPANY`-only route        |
+| `404`  | `Company not found`                       | No company matches the given slug or UUID          |

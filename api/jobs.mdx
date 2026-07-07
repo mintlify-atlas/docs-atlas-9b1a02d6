@@ -1,0 +1,544 @@
+---
+title: "Jobs API: List, Search, Create, and Manage Listings"
+sidebarTitle: "Jobs"
+description: "REST endpoints for job listings — paginated search with filters, slug-based lookup, similar jobs, recommendations, and company job CRUD with auth."
+---
+
+The Jobs API is the core of LWS Job Portal. Public visitors can browse and search the full catalogue of active listings with rich filtering — by employment type, work mode, experience level, salary range, and skills — or look up a specific posting by its human-readable slug. Authenticated job seekers (`USER`) unlock a personalised recommendation feed scored against their profile's skills and experience level. Authenticated employers (`COMPANY`) can create, edit, and delete their own postings. Every job carries an auto-generated `slug` derived from its title, a `status` lifecycle (`Active`, `Closed`, `Archived`), and a JSON `skills` array used for both filtering and recommendations.
+
+<Note>
+  All list endpoints that return job arrays also include a nested `company` object (`id`, `name`, `logoUrl`, `location`) and an `applicants` count derived from the associated applications. The raw `applications` array is stripped from the response automatically.
+</Note>
+
+---
+
+## Job Object
+
+<ResponseField name="id" type="string (UUID)">Unique job identifier.</ResponseField>
+<ResponseField name="companyId" type="string (UUID)">ID of the owning company.</ResponseField>
+<ResponseField name="title" type="string">Job title.</ResponseField>
+<ResponseField name="slug" type="string">URL-safe unique slug auto-generated from the title (e.g. `senior-react-developer-1`).</ResponseField>
+<ResponseField name="type" type="string">Employment type — `Full-time`, `Part-time`, `Contract`, `Freelance`, or `Internship`.</ResponseField>
+<ResponseField name="workMode" type="string">Work arrangement — `Remote`, `On-site`, or `Hybrid`.</ResponseField>
+<ResponseField name="location" type="string">City or region of the role.</ResponseField>
+<ResponseField name="salaryMin" type="integer">Lower bound of the salary range.</ResponseField>
+<ResponseField name="salaryMax" type="integer">Upper bound of the salary range.</ResponseField>
+<ResponseField name="salaryPeriod" type="string">`Hourly`, `Daily`, `Weekly`, `Monthly`, or `Yearly`.</ResponseField>
+<ResponseField name="description" type="string (text)">Full job description.</ResponseField>
+<ResponseField name="category" type="string">`Engineering`, `Design`, `Product`, `Marketing`, `Sales`, `HR`, `Finance`, or `Other`.</ResponseField>
+<ResponseField name="experienceLevel" type="string">`Entry`, `Mid`, `Senior`, `Expert`, or `Lead`.</ResponseField>
+<ResponseField name="requirements" type="string (text)">Requirements and qualifications.</ResponseField>
+<ResponseField name="benefits" type="string (text)">Benefits and perks offered.</ResponseField>
+<ResponseField name="deadline" type="string (ISO 8601 date)">Application deadline.</ResponseField>
+<ResponseField name="vacancies" type="integer">Number of open seats (default `1`).</ResponseField>
+<ResponseField name="status" type="string">`Active` (default), `Closed`, or `Archived`.</ResponseField>
+<ResponseField name="skills" type="array of strings">JSON array of required skills (e.g. `["React", "Node.js"]`).</ResponseField>
+<ResponseField name="applicants" type="integer">Count of submitted applications (computed, not stored).</ResponseField>
+<ResponseField name="createdAt" type="string (ISO 8601)">Record creation timestamp.</ResponseField>
+<ResponseField name="updatedAt" type="string (ISO 8601)">Last-updated timestamp.</ResponseField>
+
+---
+
+## Endpoints
+
+### GET /api/jobs
+
+Retrieve a paginated list of **active** job listings. Supports full-text search across titles and skills, multi-value enum filters, and salary range constraints.
+
+**Auth:** None
+
+#### Request
+
+<ParamField query="page" type="integer" default="1">
+  Page number for pagination.
+</ParamField>
+
+<ParamField query="limit" type="integer" default="10">
+  Number of results per page.
+</ParamField>
+
+<ParamField query="search" type="string">
+  Case-insensitive full-text search. Matched against `title` and the `skills` JSON array (cast to text). Example: `search=react developer`.
+</ParamField>
+
+<ParamField query="type" type="string">
+  Comma-separated employment types. Case-insensitive. Allowed values: `Full-time`, `Part-time`, `Contract`, `Freelance`, `Internship`. Example: `type=full-time,contract`.
+</ParamField>
+
+<ParamField query="experienceLevel" type="string">
+  Comma-separated experience levels. Case-insensitive. Allowed values: `Entry`, `Mid`, `Senior`, `Expert`, `Lead`. Example: `experienceLevel=mid,senior`.
+</ParamField>
+
+<ParamField query="skills" type="string">
+  Comma-separated skill names. A job matches if **any** of the requested skills appear in its `skills` array. Example: `skills=React,TypeScript`.
+</ParamField>
+
+<ParamField query="minSalary" type="integer">
+  Filter to jobs where `salaryMin` is at or above this value. Example: `minSalary=50000`.
+</ParamField>
+
+<ParamField query="maxSalary" type="integer">
+  Filter to jobs where `salaryMax` is at or below this value. Example: `maxSalary=120000`.
+</ParamField>
+
+<ParamField query="sort" type="string">
+  Sort order. Options:
+  - `recent` (default) — newest first by `createdAt`
+  - `salary_high` — highest `salaryMax` first
+  - `salary_low` — lowest `salaryMin` first
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+<ResponseField name="count" type="integer">
+  Total number of jobs matching the filters (used for pagination math).
+</ResponseField>
+<ResponseField name="totalPages" type="integer">
+  Total number of pages given the current `limit`.
+</ResponseField>
+<ResponseField name="currentPage" type="integer">
+  The page number returned.
+</ResponseField>
+<ResponseField name="data" type="array">
+  Array of job objects, each with a nested `company` object and an `applicants` count.
+</ResponseField>
+
+#### Example
+
+```bash
+curl "https://api.example.com/api/jobs?search=react&type=full-time&experienceLevel=mid,senior&page=1&limit=10&sort=salary_high"
+```
+
+```json
+{
+  "success": true,
+  "count": 42,
+  "totalPages": 5,
+  "currentPage": 1,
+  "data": [
+    {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+      "title": "Senior React Developer",
+      "slug": "senior-react-developer",
+      "type": "Full-time",
+      "workMode": "Remote",
+      "location": "Dhaka, Bangladesh",
+      "salaryMin": 80000,
+      "salaryMax": 120000,
+      "salaryPeriod": "Yearly",
+      "category": "Engineering",
+      "experienceLevel": "Senior",
+      "skills": ["React", "TypeScript", "Redux"],
+      "status": "Active",
+      "applicants": 14,
+      "company": {
+        "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+        "name": "Acme Corp",
+        "logoUrl": "/uploads/logos/acme.png",
+        "location": "Dhaka"
+      },
+      "createdAt": "2024-06-01T08:00:00.000Z",
+      "updatedAt": "2024-06-01T08:00:00.000Z"
+    }
+  ]
+}
+```
+
+---
+
+### GET /api/jobs/recommendations
+
+Return a personalised list of active jobs scored against the authenticated user's `skills` and `experienceLevel`. Each skill match contributes 2 points; an exact `experienceLevel` match contributes 5 points. Jobs with a score of 0 are excluded. Results are sorted by descending score.
+
+**Auth:** Required — Bearer token (`USER` role)
+
+<Tip>
+  To receive useful recommendations, the user should populate `skills` and `experienceLevel` on their profile first via `PUT /api/users/profile`. An empty profile returns an empty array immediately.
+</Tip>
+
+#### Request
+
+No query parameters. The user's profile is read from the JWT-resolved `req.user`.
+
+#### Response
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+<ResponseField name="data" type="array">
+  Scored and sorted array of active job objects, each with a nested `company` object (`name`, `logoUrl`, `location`). Returns `[]` if the user has no skills and no experience level set.
+</ResponseField>
+
+#### Example
+
+```bash
+curl https://api.example.com/api/jobs/recommendations \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+      "title": "Senior React Developer",
+      "slug": "senior-react-developer",
+      "experienceLevel": "Senior",
+      "skills": ["React", "TypeScript"],
+      "company": {
+        "name": "Acme Corp",
+        "logoUrl": "/uploads/logos/acme.png",
+        "location": "Dhaka"
+      }
+    }
+  ]
+}
+```
+
+---
+
+### GET /api/jobs/:slug
+
+Fetch a single job by its URL slug. Returns the full job object including the full company profile (password excluded) and an `applicants` count.
+
+**Auth:** None
+
+#### Request
+
+<ParamField path="slug" type="string" required>
+  The unique URL-safe slug of the job (e.g. `senior-react-developer`).
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">
+  `true` when the job is found.
+</ResponseField>
+<ResponseField name="data" type="object">
+  Full job object with a nested `company` object (all fields, password excluded) and `applicants` count.
+</ResponseField>
+
+#### Example
+
+```bash
+curl https://api.example.com/api/jobs/senior-react-developer
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+    "title": "Senior React Developer",
+    "slug": "senior-react-developer",
+    "type": "Full-time",
+    "workMode": "Remote",
+    "location": "Dhaka, Bangladesh",
+    "salaryMin": 80000,
+    "salaryMax": 120000,
+    "salaryPeriod": "Yearly",
+    "description": "We are looking for a skilled Senior React Developer...",
+    "requirements": "5+ years of experience with React...",
+    "benefits": "Health insurance, 20 days PTO...",
+    "skills": ["React", "TypeScript", "Redux"],
+    "status": "Active",
+    "applicants": 14,
+    "deadline": "2024-08-31T00:00:00.000Z",
+    "vacancies": 2,
+    "company": {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "name": "Acme Corp",
+      "slug": "acme-corp",
+      "email": "hr@acme.com",
+      "industry": "Engineering",
+      "logoUrl": "/uploads/logos/acme.png"
+    }
+  }
+}
+```
+
+---
+
+### GET /api/jobs/:id/similar
+
+Return up to **5** active jobs similar to the specified job, matched by shared `category` or overlapping `skills`. The current job is excluded from results.
+
+**Auth:** None
+
+<Note>
+  This endpoint takes the job's **UUID** (`:id`), not its slug. Route ordering in Express means `/:id/similar` is registered before `/:slug`, so numeric or UUID-like values resolve here first.
+</Note>
+
+#### Request
+
+<ParamField path="id" type="string (UUID)" required>
+  The UUID of the reference job.
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+<ResponseField name="count" type="integer">
+  Number of similar jobs returned (0–5).
+</ResponseField>
+<ResponseField name="data" type="array">
+  Array of similar job objects, each with a nested `company` object (`name`, `logoUrl`, `location`).
+</ResponseField>
+
+#### Example
+
+```bash
+curl https://api.example.com/api/jobs/c3d4e5f6-a7b8-9012-cdef-123456789012/similar
+```
+
+```json
+{
+  "success": true,
+  "count": 3,
+  "data": [
+    {
+      "id": "d4e5f6a7-b8c9-0123-defa-234567890123",
+      "title": "React Frontend Engineer",
+      "slug": "react-frontend-engineer",
+      "category": "Engineering",
+      "skills": ["React", "CSS", "JavaScript"],
+      "company": {
+        "name": "StartupXYZ",
+        "logoUrl": "/uploads/logos/startupxyz.png",
+        "location": "Remote"
+      }
+    }
+  ]
+}
+```
+
+---
+
+### POST /api/jobs
+
+Create a new job listing under the authenticated company's account. The `slug` is auto-generated from the `title` and deduplicated with a numeric suffix if needed.
+
+**Auth:** Required — Bearer token (`COMPANY` role)
+
+#### Request
+
+<ParamField body="title" type="string" required>
+  Job title (e.g. `"Senior React Developer"`). Used to generate the slug.
+</ParamField>
+
+<ParamField body="type" type="string" required>
+  Employment type. Must be one of: `Full-time`, `Part-time`, `Contract`, `Freelance`, `Internship`.
+</ParamField>
+
+<ParamField body="workMode" type="string" required>
+  Work arrangement. Must be one of: `Remote`, `On-site`, `Hybrid`.
+</ParamField>
+
+<ParamField body="location" type="string" required>
+  City or region for the role.
+</ParamField>
+
+<ParamField body="description" type="string" required>
+  Full job description (plain text or markdown).
+</ParamField>
+
+<ParamField body="category" type="string">
+  Job category. One of: `Engineering`, `Design`, `Product`, `Marketing`, `Sales`, `HR`, `Finance`, `Other`.
+</ParamField>
+
+<ParamField body="experienceLevel" type="string">
+  Required seniority. One of: `Entry`, `Mid`, `Senior`, `Expert`, `Lead`.
+</ParamField>
+
+<ParamField body="salaryMin" type="integer">
+  Minimum salary value.
+</ParamField>
+
+<ParamField body="salaryMax" type="integer">
+  Maximum salary value.
+</ParamField>
+
+<ParamField body="salaryPeriod" type="string">
+  Pay frequency. One of: `Hourly`, `Daily`, `Weekly`, `Monthly`, `Yearly`.
+</ParamField>
+
+<ParamField body="requirements" type="string">
+  Qualifications and requirements (plain text).
+</ParamField>
+
+<ParamField body="benefits" type="string">
+  Benefits and perks (plain text).
+</ParamField>
+
+<ParamField body="skills" type="array of strings">
+  Required skills array (e.g. `["React", "Node.js"]`). Used in recommendations and filtering.
+</ParamField>
+
+<ParamField body="vacancies" type="integer" default="1">
+  Number of open positions.
+</ParamField>
+
+<ParamField body="deadline" type="string (ISO 8601 date)">
+  Application deadline.
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">
+  `true` on successful creation.
+</ResponseField>
+<ResponseField name="data" type="object">
+  The newly created job object including the generated `slug` and `id`.
+</ResponseField>
+
+#### Example
+
+```bash
+curl -X POST https://api.example.com/api/jobs \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Senior React Developer",
+    "type": "Full-time",
+    "workMode": "Remote",
+    "location": "Dhaka, Bangladesh",
+    "description": "We are looking for an experienced React developer...",
+    "category": "Engineering",
+    "experienceLevel": "Senior",
+    "salaryMin": 80000,
+    "salaryMax": 120000,
+    "salaryPeriod": "Yearly",
+    "skills": ["React", "TypeScript", "Redux"],
+    "vacancies": 2,
+    "deadline": "2024-08-31"
+  }'
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+    "companyId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+    "title": "Senior React Developer",
+    "slug": "senior-react-developer",
+    "type": "Full-time",
+    "workMode": "Remote",
+    "status": "Active",
+    "createdAt": "2024-06-10T12:00:00.000Z",
+    "updatedAt": "2024-06-10T12:00:00.000Z"
+  }
+}
+```
+
+---
+
+### PUT /api/jobs/:id
+
+Update an existing job listing. Only the company that owns the job may update it. Pass only the fields you want to change — the entire `req.body` is diffed against the existing record.
+
+**Auth:** Required — Bearer token (`COMPANY` role, must own the job)
+
+#### Request
+
+<ParamField path="id" type="string (UUID)" required>
+  UUID of the job to update.
+</ParamField>
+
+<ParamField body="title" type="string">Updated job title.</ParamField>
+<ParamField body="type" type="string">Updated employment type.</ParamField>
+<ParamField body="workMode" type="string">Updated work arrangement.</ParamField>
+<ParamField body="location" type="string">Updated location.</ParamField>
+<ParamField body="description" type="string">Updated description.</ParamField>
+<ParamField body="category" type="string">Updated category.</ParamField>
+<ParamField body="experienceLevel" type="string">Updated experience level.</ParamField>
+<ParamField body="salaryMin" type="integer">Updated minimum salary.</ParamField>
+<ParamField body="salaryMax" type="integer">Updated maximum salary.</ParamField>
+<ParamField body="salaryPeriod" type="string">Updated pay period.</ParamField>
+<ParamField body="requirements" type="string">Updated requirements.</ParamField>
+<ParamField body="benefits" type="string">Updated benefits.</ParamField>
+<ParamField body="skills" type="array of strings">Updated skills array.</ParamField>
+<ParamField body="vacancies" type="integer">Updated vacancy count.</ParamField>
+<ParamField body="deadline" type="string (ISO 8601 date)">Updated deadline.</ParamField>
+<ParamField body="status" type="string">Lifecycle status — `Active`, `Closed`, or `Archived`.</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` on successful update.</ResponseField>
+<ResponseField name="data" type="object">The updated job object.</ResponseField>
+
+#### Example
+
+```bash
+curl -X PUT https://api.example.com/api/jobs/c3d4e5f6-a7b8-9012-cdef-123456789012 \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "Closed",
+    "vacancies": 0
+  }'
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+    "status": "Closed",
+    "vacancies": 0,
+    "updatedAt": "2024-07-01T09:00:00.000Z"
+  }
+}
+```
+
+---
+
+### DELETE /api/jobs/:id
+
+Permanently delete a job listing and all associated data. Only the owning company may delete it.
+
+**Auth:** Required — Bearer token (`COMPANY` role, must own the job)
+
+#### Request
+
+<ParamField path="id" type="string (UUID)" required>
+  UUID of the job to delete.
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` on successful deletion.</ResponseField>
+<ResponseField name="message" type="string">`"Job removed"`</ResponseField>
+
+#### Example
+
+```bash
+curl -X DELETE https://api.example.com/api/jobs/c3d4e5f6-a7b8-9012-cdef-123456789012 \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```json
+{
+  "success": true,
+  "message": "Job removed"
+}
+```
+
+---
+
+## Error Reference
+
+| Status | Message                                   | Cause                                           |
+| ------ | ----------------------------------------- | ----------------------------------------------- |
+| `401`  | `Not authorized, no token`                | Missing `Authorization` header on protected route |
+| `403`  | `User role USER is not authorized…`       | `USER` token used on a `COMPANY`-only route     |
+| `403`  | `Not authorized to update this job`       | Company token does not own the specified job    |
+| `403`  | `Not authorized to delete this job`       | Company token does not own the specified job    |
+| `404`  | `Job not found`                           | No job exists with the given slug or UUID       |
+| `400`  | `Invalid sort parameter`                  | `sort` value not in `newest`, `oldest`          |

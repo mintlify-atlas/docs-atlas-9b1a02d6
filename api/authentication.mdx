@@ -1,0 +1,331 @@
+---
+title: "Authentication API: Register, Login, and Session"
+sidebarTitle: "Authentication"
+description: "LWS Job Portal uses JWT Bearer tokens for authentication. Register as a job seeker or company, then pass the token in the Authorization header on protected routes."
+---
+
+LWS Job Portal uses **JSON Web Tokens (JWT)** for stateless authentication. Every account belongs to one of two roles — `USER` (job seekers) and `COMPANY` (employers) — and each role unlocks different API capabilities. After registering or logging in, you receive a signed 30-day token that must accompany every request to a protected endpoint via the `Authorization: Bearer <token>` header. The frontend stores this token in `localStorage` and attaches it automatically. Server-side, the `protect` middleware validates the token and populates `req.user` or `req.company`, while `authorize(role)` enforces role-level access control.
+
+<Note>
+  Tokens expire after **30 days**. When a token expires, the client must call `POST /api/auth/login` again to obtain a fresh one. No refresh token flow exists in the current implementation.
+</Note>
+
+---
+
+## How JWT Auth Works
+
+<Steps>
+  <Step title="Register or Log in">
+    Call `POST /api/auth/register` or `POST /api/auth/login`. Both endpoints return a `token` string and a `data` object with the account details.
+  </Step>
+  <Step title="Store the token">
+    Persist the token in `localStorage` (or a secure cookie). The official frontend stores it under the key `token`.
+  </Step>
+  <Step title="Attach to every protected request">
+    Add the `Authorization` header to every request that requires authentication:
+    ```http
+    Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+    ```
+  </Step>
+  <Step title="Token is verified server-side">
+    The `protect` middleware decodes the JWT, reads the embedded `id` and `role`, then fetches the matching User or Company record from the database and attaches it to the request context.
+  </Step>
+</Steps>
+
+---
+
+## Roles
+
+| Role      | Description                                        |
+| --------- | -------------------------------------------------- |
+| `USER`    | Job seekers who search and apply for positions     |
+| `COMPANY` | Employers who post jobs and manage applications    |
+
+---
+
+## Middleware Reference
+
+<Accordion title="protect — validates the Bearer token">
+  Reads the `Authorization` header, extracts the token, verifies it with `JWT_SECRET`, and populates either `req.user` (for `USER` tokens) or `req.company` (for `COMPANY` tokens). Also sets `req.userRole`.
+
+  **Failure responses:**
+  - `401 Not authorized, no token` — header missing
+  - `401 Not authorized, token failed` — token invalid or expired
+  - `401 Not authorized, user not found` — token valid but account deleted
+</Accordion>
+
+<Accordion title="authorize(role) — enforces role-level access">
+  Wraps one or more allowed role strings. Returns `403 Forbidden` if `req.userRole` does not match.
+
+  ```js
+  router.post('/jobs', protect, authorize('COMPANY'), createJob);
+  ```
+</Accordion>
+
+---
+
+## Endpoints
+
+### POST /api/auth/register
+
+Register a new user or company account. On success the server creates the record, generates a signed JWT, and returns both immediately — no separate login step required.
+
+**Auth:** None
+
+#### Request
+
+<ParamField body="name" type="string" required>
+  Full name for a user, or company display name for a company account.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  Must be a valid email address. Checked for uniqueness across both User and Company tables.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  Plain-text password — hashed with bcrypt (salt rounds: 10) before storage.
+</ParamField>
+
+<ParamField body="role" type="string" required>
+  Must be exactly `USER` or `COMPANY`. Any other value returns `400 Invalid role`.
+</ParamField>
+
+<ParamField body="...otherData" type="object">
+  Any additional fields passed alongside the required four are spread directly onto the created record. Useful for providing optional profile data at registration time (e.g. `title`, `industry`).
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">
+  `true` on a successful registration.
+</ResponseField>
+
+<ResponseField name="token" type="string">
+  Signed JWT valid for 30 days. Include this in the `Authorization: Bearer` header on all subsequent requests.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <Expandable title="USER data fields">
+    <ResponseField name="id" type="string (UUID)">Unique identifier for the new user.</ResponseField>
+    <ResponseField name="name" type="string">Display name.</ResponseField>
+    <ResponseField name="email" type="string">Registered email address.</ResponseField>
+    <ResponseField name="role" type="string">`USER`</ResponseField>
+  </Expandable>
+  <Expandable title="COMPANY data fields">
+    <ResponseField name="id" type="string (UUID)">Unique identifier for the new company.</ResponseField>
+    <ResponseField name="name" type="string">Company display name.</ResponseField>
+    <ResponseField name="email" type="string">Registered email address.</ResponseField>
+    <ResponseField name="role" type="string">`COMPANY`</ResponseField>
+    <ResponseField name="slug" type="string">URL-safe slug auto-generated from the company name (e.g. `acme-corp`). Suffixed with a counter if the slug is already taken.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Example
+
+<Tabs>
+  <Tab title="Register as USER">
+    ```bash
+    curl -X POST https://api.example.com/api/auth/register \
+      -H "Content-Type: application/json" \
+      -d '{
+        "name": "Jane Doe",
+        "email": "jane@example.com",
+        "password": "secret123",
+        "role": "USER"
+      }'
+    ```
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+        "name": "Jane Doe",
+        "email": "jane@example.com",
+        "role": "USER"
+      },
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    }
+    ```
+  </Tab>
+  <Tab title="Register as COMPANY">
+    ```bash
+    curl -X POST https://api.example.com/api/auth/register \
+      -H "Content-Type: application/json" \
+      -d '{
+        "name": "Acme Corp",
+        "email": "hr@acme.com",
+        "password": "secret123",
+        "role": "COMPANY",
+        "industry": "Engineering"
+      }'
+    ```
+
+    ```json
+    {
+      "success": true,
+      "data": {
+        "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+        "name": "Acme Corp",
+        "email": "hr@acme.com",
+        "role": "COMPANY",
+        "slug": "acme-corp"
+      },
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    }
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+### POST /api/auth/login
+
+Authenticate an existing user or company and receive a fresh JWT.
+
+**Auth:** None
+
+#### Request
+
+<ParamField body="email" type="string" required>
+  The registered email address.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  Plain-text password. Compared against the bcrypt hash stored in the database.
+</ParamField>
+
+<ParamField body="role" type="string" required>
+  Must be `USER` or `COMPANY`. This tells the server which table to look up the account in.
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">
+  `true` on successful authentication.
+</ResponseField>
+
+<ResponseField name="token" type="string">
+  Signed JWT valid for 30 days.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <Expandable title="data fields">
+    <ResponseField name="id" type="string (UUID)">Account identifier.</ResponseField>
+    <ResponseField name="name" type="string">Display name.</ResponseField>
+    <ResponseField name="email" type="string">Registered email.</ResponseField>
+    <ResponseField name="role" type="string">`USER` or `COMPANY`.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Example
+
+<CodeGroup>
+```bash Login as USER
+curl -X POST https://api.example.com/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "jane@example.com",
+    "password": "secret123",
+    "role": "USER"
+  }'
+```
+
+```bash Login as COMPANY
+curl -X POST https://api.example.com/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "hr@acme.com",
+    "password": "secret123",
+    "role": "COMPANY"
+  }'
+```
+</CodeGroup>
+
+```json Response
+{
+  "success": true,
+  "data": {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "Jane Doe",
+    "email": "jane@example.com",
+    "role": "USER"
+  },
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+<Warning>
+  If the email is not found in the target role's table, or the password does not match, the server returns `400 Invalid credentials`. No distinction is made between "account not found" and "wrong password" to prevent user enumeration.
+</Warning>
+
+---
+
+### GET /api/auth/me
+
+Return the full profile of the currently authenticated account. The response shape differs based on whether the token belongs to a `USER` or a `COMPANY` — both `password` fields are excluded from the response.
+
+**Auth:** Required — Bearer token (`USER` or `COMPANY`)
+
+#### Request
+
+No request body. Authentication is handled entirely by the `Authorization` header.
+
+#### Response
+
+<ResponseField name="success" type="boolean">
+  `true` when the profile is found.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  The full User or Company record from the database, with `password` excluded. See the [Users API](/api/users) or [Companies API](/api/companies) for the complete list of fields on each model.
+</ResponseField>
+
+#### Example
+
+<CodeGroup>
+```bash Get current USER
+curl https://api.example.com/api/auth/me \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```bash Get current COMPANY
+curl https://api.example.com/api/auth/me \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+</CodeGroup>
+
+```json Response (USER)
+{
+  "success": true,
+  "data": {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "Jane Doe",
+    "email": "jane@example.com",
+    "role": "USER",
+    "title": "Frontend Developer",
+    "bio": "Passionate about building great UX.",
+    "city": "Dhaka",
+    "country": "Bangladesh",
+    "experienceLevel": "Mid",
+    "skills": ["React", "TypeScript", "CSS"],
+    "createdAt": "2024-01-15T10:30:00.000Z",
+    "updatedAt": "2024-06-01T08:00:00.000Z"
+  }
+}
+```
+
+---
+
+## Error Reference
+
+| Status | Message                              | Cause                                                     |
+| ------ | ------------------------------------ | --------------------------------------------------------- |
+| `400`  | `Please add all required fields`     | Missing `name`, `email`, `password`, or `role` on register |
+| `400`  | `User already exists`                | Email is already registered in User or Company table      |
+| `400`  | `Invalid role`                       | `role` is not `USER` or `COMPANY`                         |
+| `400`  | `Invalid credentials`                | Email not found or password mismatch on login             |
+| `401`  | `Not authorized, no token`           | `Authorization` header missing                            |
+| `401`  | `Not authorized, token failed`       | Token is malformed, expired, or signed with wrong secret  |
+| `401`  | `Not authorized, user not found`     | Token valid but the account has been deleted              |
+| `403`  | `User role X is not authorized…`     | Token role does not match the route's `authorize()` guard |

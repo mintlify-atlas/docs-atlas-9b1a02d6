@@ -1,0 +1,155 @@
+---
+title: "Track and Manage Job Applications on LWS Job Portal"
+sidebarTitle: "Applications"
+description: "View submitted applications, check real-time status updates from companies, filter by status, and withdraw applications from your job seeker dashboard."
+---
+
+Every application you submit on LWS Job Portal is logged and accessible in one dedicated place. The applications page gives you a complete record of every role you have applied to, the date you applied, and the current status set by the hiring company. You can filter the list to focus on a particular status, and withdraw any application at any time with a single click — no need to contact the company directly.
+
+## Applications Page
+
+Navigate to `/jobseeker-applications` to see your full applications history. The page header shows the total number of applications on record (e.g., "12 applications") and provides filter controls to narrow the list.
+
+### Application Card
+
+Each entry in the list is rendered as a card containing:
+
+| Detail | Description |
+|---|---|
+| **Job title** | The name of the role you applied for |
+| **Company name** | The organisation that posted the listing |
+| **Application date** | The date and time you submitted the application |
+| **Status badge** | A colour-coded badge showing the current stage of your application |
+| **Withdraw button** | A red action button to permanently delete the application |
+
+---
+
+## Application Statuses
+
+The status of each application is set and updated by the hiring company from their own dashboard. As a job seeker you can see the current status but cannot change it yourself.
+
+<Tabs>
+  <Tab title="Pending">
+    **Pending** is the initial status assigned to every new application at the moment of submission. It means the company has received your application but has not yet reviewed it. Most applications start here and may stay in this state for several days depending on the volume of applicants.
+  </Tab>
+  <Tab title="Reviewed">
+    **Reviewed** means a recruiter or hiring manager at the company has opened and read your application. Your profile and resume have been seen, but no decision has been made yet. Being reviewed is a positive sign that your application passed initial screening.
+  </Tab>
+  <Tab title="Shortlisted">
+    **Shortlisted** means the company has selected your application as one of their top candidates and intends to move forward with you. You can expect to hear from them soon regarding next steps such as an interview or assessment.
+  </Tab>
+  <Tab title="Rejected">
+    **Rejected** means the company has decided not to proceed with your application for this particular role. This does not prevent you from applying to other positions at the same company or to similar roles elsewhere on the portal.
+  </Tab>
+</Tabs>
+
+<Note>
+  Status labels are maintained by each company independently. The speed at which a company updates application statuses varies — some update within hours of reviewing, others may take several days.
+</Note>
+
+---
+
+## Filtering Applications by Status
+
+The filter controls at the top of the applications list let you focus on a specific subset of your applications. Select any status to instantly hide everything else:
+
+| Filter | Shows |
+|---|---|
+| **All** | Every application regardless of status |
+| **Pending** | Applications awaiting company review |
+| **Reviewed** | Applications the company has opened |
+| **Shortlisted** | Applications selected as top candidates |
+| **Rejected** | Applications that did not progress |
+
+Selecting a filter appends a `status` query parameter to the API request:
+
+```
+GET /api/applications/my-applications?status=Shortlisted
+```
+
+Switching back to **All** removes the filter and returns the complete list.
+
+---
+
+## Withdrawing an Application
+
+If you change your mind after applying — for example, you accepted another offer or the role is no longer of interest — you can withdraw the application at any time.
+
+<Steps>
+  <Step title="Find the Application">
+    Open `/jobseeker-applications` and locate the card for the job you want to withdraw from. Use the status filter if needed to find it faster.
+  </Step>
+  <Step title="Click Withdraw">
+    Click the red **Withdraw** button on the application card. A browser confirmation dialog appears asking: *"Are you sure you want to withdraw this application?"*
+  </Step>
+  <Step title="Confirm the Withdrawal">
+    Click **OK** in the confirmation dialog. The withdrawal request is sent to the API:
+
+    ```
+    DELETE /api/applications/:applicationId
+    ```
+
+    On success, a toast notification confirms the withdrawal and the application is immediately removed from the list. React Query invalidates the applications cache so the count updates without a page refresh.
+  </Step>
+</Steps>
+
+<Warning>
+  Withdrawing an application is **permanent**. The record is deleted from the database and cannot be restored. If you wish to be considered for the same role again, you would need to submit a brand-new application.
+</Warning>
+
+---
+
+## Job Seeker Dashboard
+
+The dashboard at `/jobseeker-dashboard` provides a high-level overview of your job search activity without needing to visit individual pages.
+
+### Recent Applications
+
+The **Recent Applications** widget in the main column shows your most recently submitted applications. It mirrors the same card format as the full applications page, with job title, company, date, and status visible at a glance. A **View All** link in the widget header takes you directly to `/jobseeker-applications`.
+
+### Recommended for You
+
+The **Recommended for You** widget shows jobs personalised to your profile — matching your listed skills and experience level. Recommendations are fetched from:
+
+```
+GET /api/jobs/recommendations
+```
+
+Click any recommended job card to open the full job details page and apply directly.
+
+### Recent Jobs
+
+The dashboard also surfaces recently posted jobs from across the platform, keeping you informed of new opportunities even when you are not actively searching.
+
+<Tip>
+  Applications submitted within 24 hours of a job being posted have a significantly higher response rate. Check the dashboard's Recent Jobs widget regularly to catch new listings early.
+</Tip>
+
+---
+
+## Frequently Asked Questions
+
+<Accordion title="Can I edit my application after submitting?">
+  No. Once you submit an application, the cover letter and attached resume are locked. Applications cannot be edited after submission. If you made a mistake in your cover letter, the only option is to withdraw the application and submit a new one — provided the job listing is still open.
+</Accordion>
+
+<Accordion title="What happens when I withdraw an application?">
+  Withdrawing an application sends a `DELETE /api/applications/:applicationId` request that permanently removes the record from the database. The hiring company will no longer see your application in their applicant list, and the application will disappear from your own applications page immediately. This action cannot be undone.
+</Accordion>
+
+<Accordion title="How are application statuses updated?">
+  Statuses are updated exclusively by the hiring company from their recruiter dashboard. When a company reviews, shortlists, or rejects your application, they change the status on their end and the change is reflected immediately on your applications page the next time you load or refresh it. You will not receive an automated email notification — check your applications page regularly to monitor progress.
+</Accordion>
+
+---
+
+## Related Pages
+
+<CardGroup cols={2}>
+  <Card title="Search & Apply for Jobs" icon="magnifying-glass" href="/job-seekers/search-and-apply">
+    Find new opportunities and submit your first application.
+  </Card>
+  <Card title="Profile Management" icon="user" href="/job-seekers/profile-management">
+    Keep your profile, resume, and skills up to date to strengthen every application.
+  </Card>
+</CardGroup>

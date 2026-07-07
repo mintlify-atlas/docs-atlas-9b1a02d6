@@ -1,0 +1,114 @@
+{
+  "projectType": "saas",
+  "projectName": "LWS Job Portal",
+  "projectDescription": "A full-stack job portal platform built with React and Express that connects job seekers and companies — enabling job search, applications, and recruitment management.",
+  "theme": "almond",
+  "primaryColor": "#fbc926",
+  "lightColor": "#8c73fa",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "architecture"
+            ]
+          },
+          {
+            "group": "For Job Seekers",
+            "pages": [
+              "job-seekers/search-and-apply",
+              "job-seekers/profile-management",
+              "job-seekers/applications"
+            ]
+          },
+          {
+            "group": "For Companies",
+            "pages": [
+              "companies/dashboard",
+              "companies/job-management",
+              "companies/applicant-tracking"
+            ]
+          },
+          {
+            "group": "Technical Guide",
+            "pages": [
+              "technical/state-management",
+              "technical/routing",
+              "technical/data-fetching"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Authentication",
+            "pages": [
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Resources",
+            "pages": [
+              "api/jobs",
+              "api/users",
+              "api/companies",
+              "api/applications"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Advanced job search with filters (category, job type, work mode, salary range, skills)",
+    "Infinite scroll job listing using React Query's useInfiniteQuery",
+    "Role-based authentication for Job Seekers (USER) and Companies (COMPANY)",
+    "Full application lifecycle management (apply, track status, withdraw)",
+    "Company dashboard with applicant tracking and cover letter review",
+    "Job Seeker profile with education, experience, skills, and resume upload",
+    "Similar and recommended jobs engine on job detail pages",
+    "Custom pub-sub global state store using useSyncExternalStore",
+    "React Router v7 Data API with loaders and nested error boundaries",
+    "Skeleton loading states and toast notifications for premium UX",
+    "Express + Sequelize + SQLite backend with JWT authentication",
+    "File uploads for resumes (PDF) and profile/logo images"
+  ],
+  "publicApiSurface": [
+    "POST /api/auth/register",
+    "POST /api/auth/login",
+    "GET  /api/auth/me",
+    "GET  /api/jobs",
+    "GET  /api/jobs/:slug",
+    "GET  /api/jobs/:id/similar",
+    "GET  /api/jobs/recommendations",
+    "POST /api/jobs",
+    "PUT  /api/jobs/:id",
+    "DELETE /api/jobs/:id",
+    "GET  /api/users/profile",
+    "PUT  /api/users/profile",
+    "POST /api/users/resume",
+    "POST /api/users/profile-picture",
+    "GET  /api/users/:id",
+    "GET  /api/companies/profile",
+    "PUT  /api/companies/profile",
+    "POST /api/companies/logo",
+    "GET  /api/companies/jobs",
+    "GET  /api/companies/applicants",
+    "GET  /api/companies/dashboard/stats",
+    "GET  /api/companies/:slug",
+    "GET  /api/companies/:slug/jobs",
+    "POST /api/applications/jobs/:jobId/apply",
+    "GET  /api/applications/my-applications",
+    "GET  /api/applications/jobs/:jobId/applicants",
+    "PATCH /api/applications/:id/status",
+    "DELETE /api/applications/:id"
+  ]
+}

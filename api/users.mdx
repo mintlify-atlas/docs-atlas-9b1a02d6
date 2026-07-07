@@ -1,0 +1,330 @@
+---
+title: "Users API: Job Seeker Profile and File Uploads"
+sidebarTitle: "Users"
+description: "REST endpoints for job seeker profiles — read and update profile data, upload resume PDF, upload profile picture, and retrieve any public user by ID."
+---
+
+The Users API manages everything related to job seeker accounts. Authenticated users can read and update their full profile — contact details, professional bio, skills, a structured work-history, and education entries. Two dedicated upload endpoints handle binary file storage: one for PDF résumés (stored under `/uploads/resumes/`) and one for profile pictures (stored under `/uploads/profiles/`). Résumé metadata (original filename, size in MB, upload timestamp) is persisted on the User record and snapshotted onto each Application at submission time. A single public endpoint lets anyone look up a user by UUID — useful for company-side applicant review flows.
+
+<Warning>
+  All four profile endpoints (`/profile`, `/resume`, `/profile-picture`) require a `USER` role token. Sending a `COMPANY` token will return `403 Forbidden`. Use [GET /api/auth/me](/api/authentication#get-apiauthme) to fetch the company's own profile instead.
+</Warning>
+
+---
+
+## User Object
+
+<ResponseField name="id" type="string (UUID)">Unique user identifier.</ResponseField>
+<ResponseField name="name" type="string">Full name.</ResponseField>
+<ResponseField name="email" type="string">Registered email address (unique).</ResponseField>
+<ResponseField name="role" type="string">Always `USER`.</ResponseField>
+<ResponseField name="title" type="string">Professional headline (e.g. `"Frontend Developer"`).</ResponseField>
+<ResponseField name="bio" type="string (text)">Short professional biography.</ResponseField>
+<ResponseField name="city" type="string">City of residence.</ResponseField>
+<ResponseField name="state" type="string">State or province.</ResponseField>
+<ResponseField name="country" type="string">Country.</ResponseField>
+<ResponseField name="zipCode" type="string">Postal / ZIP code.</ResponseField>
+<ResponseField name="location" type="string">Derived string `"city, country"` kept for backwards compatibility.</ResponseField>
+<ResponseField name="phone" type="string">Contact phone number.</ResponseField>
+<ResponseField name="portfolioUrl" type="string">Personal or portfolio website URL.</ResponseField>
+<ResponseField name="linkedinUrl" type="string">LinkedIn profile URL.</ResponseField>
+<ResponseField name="githubUrl" type="string">GitHub profile URL.</ResponseField>
+<ResponseField name="resumeUrl" type="string">Server-relative path to the uploaded résumé (e.g. `/uploads/resumes/abc123.pdf`).</ResponseField>
+<ResponseField name="resumeOriginalName" type="string">Original filename of the uploaded résumé.</ResponseField>
+<ResponseField name="resumeSize" type="string">File size formatted as a string (e.g. `"1.42 MB"`).</ResponseField>
+<ResponseField name="resumeUploadDate" type="string (ISO 8601)">Timestamp of the most recent résumé upload.</ResponseField>
+<ResponseField name="profilePictureUrl" type="string">Server-relative path to the profile picture (e.g. `/uploads/profiles/xyz789.jpg`).</ResponseField>
+<ResponseField name="experienceLevel" type="string">`Entry`, `Mid`, `Senior`, `Expert`, or `Lead`.</ResponseField>
+<ResponseField name="skills" type="array of strings">JSON array of skill tags (e.g. `["React", "Node.js"]`).</ResponseField>
+<ResponseField name="experience" type="array of objects">
+  <Expandable title="experience item fields">
+    <ResponseField name="title" type="string">Job title held.</ResponseField>
+    <ResponseField name="companyName" type="string">Employer name.</ResponseField>
+    <ResponseField name="employmentType" type="string">e.g. `"Full-time"`, `"Contract"`.</ResponseField>
+    <ResponseField name="startDate" type="string">Start date of the role.</ResponseField>
+    <ResponseField name="endDate" type="string">End date (omit or `null` for current role).</ResponseField>
+    <ResponseField name="location" type="string">Work location.</ResponseField>
+    <ResponseField name="description" type="string">Role summary or responsibilities.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="education" type="array of objects">JSON array of education entries.</ResponseField>
+<ResponseField name="createdAt" type="string (ISO 8601)">Account creation timestamp.</ResponseField>
+<ResponseField name="updatedAt" type="string (ISO 8601)">Last-updated timestamp.</ResponseField>
+
+---
+
+## Endpoints
+
+### GET /api/users/profile
+
+Fetch the complete profile of the currently authenticated job seeker. The `password` field is excluded from the response.
+
+**Auth:** Required — Bearer token (`USER` role)
+
+#### Request
+
+No parameters. The user identity is resolved from the JWT.
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` on success.</ResponseField>
+<ResponseField name="data" type="object">Full User object (password excluded).</ResponseField>
+
+#### Example
+
+```bash
+curl https://api.example.com/api/users/profile \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "Jane Doe",
+    "email": "jane@example.com",
+    "role": "USER",
+    "title": "Frontend Developer",
+    "bio": "Passionate about building great UX.",
+    "city": "Dhaka",
+    "country": "Bangladesh",
+    "location": "Dhaka, Bangladesh",
+    "experienceLevel": "Mid",
+    "skills": ["React", "TypeScript", "CSS"],
+    "experience": [],
+    "education": [],
+    "resumeUrl": null,
+    "profilePictureUrl": null,
+    "createdAt": "2024-01-15T10:30:00.000Z",
+    "updatedAt": "2024-06-01T08:00:00.000Z"
+  }
+}
+```
+
+---
+
+### PUT /api/users/profile
+
+Update the authenticated user's profile. Only the fields provided in the request body are changed; omitted fields retain their current values. When both `city` and `country` are provided, the computed `location` string is updated automatically.
+
+**Auth:** Required — Bearer token (`USER` role)
+
+<Note>
+  The `experience` array has server-side validation. Every item must include `title`, `companyName`, `employmentType`, `startDate`, `location`, and `description`. A `400` is returned if any item is missing a required field.
+</Note>
+
+#### Request
+
+<ParamField body="name" type="string">Full name.</ParamField>
+<ParamField body="title" type="string">Professional headline.</ParamField>
+<ParamField body="bio" type="string">Short biography.</ParamField>
+<ParamField body="city" type="string">City of residence.</ParamField>
+<ParamField body="state" type="string">State or province.</ParamField>
+<ParamField body="country" type="string">Country.</ParamField>
+<ParamField body="zipCode" type="string">Postal / ZIP code.</ParamField>
+<ParamField body="phone" type="string">Contact phone number.</ParamField>
+<ParamField body="portfolioUrl" type="string">Portfolio website URL.</ParamField>
+<ParamField body="linkedinUrl" type="string">LinkedIn URL.</ParamField>
+<ParamField body="githubUrl" type="string">GitHub URL.</ParamField>
+<ParamField body="experienceLevel" type="string">Seniority level — `Entry`, `Mid`, `Senior`, `Expert`, or `Lead`.</ParamField>
+<ParamField body="skills" type="array of strings">Replaces the entire skills array.</ParamField>
+<ParamField body="experience" type="array of objects">
+  Replaces the entire work-history array. Each item must include `title`, `companyName`, `employmentType`, `startDate`, `location`, and `description`.
+</ParamField>
+<ParamField body="education" type="array of objects">Replaces the entire education array.</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` on successful update.</ResponseField>
+<ResponseField name="data" type="object">Updated User object (password field stripped).</ResponseField>
+
+#### Example
+
+```bash
+curl -X PUT https://api.example.com/api/users/profile \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Senior Frontend Developer",
+    "city": "Dhaka",
+    "country": "Bangladesh",
+    "experienceLevel": "Senior",
+    "skills": ["React", "TypeScript", "Next.js", "GraphQL"],
+    "experience": [
+      {
+        "title": "Frontend Developer",
+        "companyName": "Acme Corp",
+        "employmentType": "Full-time",
+        "startDate": "2021-03-01",
+        "endDate": "2024-01-01",
+        "location": "Dhaka, Bangladesh",
+        "description": "Built and maintained React-based dashboards."
+      }
+    ]
+  }'
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "Jane Doe",
+    "title": "Senior Frontend Developer",
+    "city": "Dhaka",
+    "country": "Bangladesh",
+    "location": "Dhaka, Bangladesh",
+    "experienceLevel": "Senior",
+    "skills": ["React", "TypeScript", "Next.js", "GraphQL"],
+    "updatedAt": "2024-07-01T09:00:00.000Z"
+  }
+}
+```
+
+---
+
+### POST /api/users/resume
+
+Upload a résumé PDF. The request must use `multipart/form-data` encoding with the file attached under the field name `resume`. The server saves the file under `/uploads/resumes/`, records the original filename, converts the file size to a `"X.XX MB"` string, and stores the upload timestamp. A résumé must be uploaded before a user can submit any job application.
+
+**Auth:** Required — Bearer token (`USER` role)
+
+#### Request
+
+<ParamField body="resume" type="file" required>
+  The PDF résumé file. Use `Content-Type: multipart/form-data`. The multer middleware enforces the `resume` field name.
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` on successful upload.</ResponseField>
+<ResponseField name="data" type="object">
+  <Expandable title="data fields">
+    <ResponseField name="resumeUrl" type="string">Server-relative path to the stored file (e.g. `/uploads/resumes/1717689600000-resume.pdf`).</ResponseField>
+    <ResponseField name="resumeOriginalName" type="string">The original filename as provided by the client.</ResponseField>
+    <ResponseField name="resumeSize" type="string">File size formatted as `"X.XX MB"`.</ResponseField>
+    <ResponseField name="resumeUploadDate" type="number">Unix timestamp (milliseconds) of the upload.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Example
+
+```bash
+curl -X POST https://api.example.com/api/users/resume \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -F "resume=@/path/to/jane-doe-resume.pdf"
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "resumeUrl": "/uploads/resumes/1717689600000-jane-doe-resume.pdf",
+    "resumeOriginalName": "jane-doe-resume.pdf",
+    "resumeSize": "0.84 MB",
+    "resumeUploadDate": 1717689600000
+  }
+}
+```
+
+<Warning>
+  If the user has not yet uploaded a résumé, attempting to apply for a job via `POST /api/applications/jobs/:jobId/apply` will return `400 Please upload a resume to your profile first`.
+</Warning>
+
+---
+
+### POST /api/users/profile-picture
+
+Upload a profile picture. Uses `multipart/form-data` with the file under the field name `profilePicture`. The image is stored under `/uploads/profiles/`. If the user already has a profile picture, the old file is deleted from disk before the new one is saved.
+
+**Auth:** Required — Bearer token (`USER` role)
+
+#### Request
+
+<ParamField body="profilePicture" type="file" required>
+  The image file (JPEG, PNG, etc.). Use `Content-Type: multipart/form-data`.
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` on successful upload.</ResponseField>
+<ResponseField name="message" type="string">`"Profile picture uploaded successfully"`</ResponseField>
+<ResponseField name="data" type="object">The updated User object (password excluded), including the new `profilePictureUrl`.</ResponseField>
+
+#### Example
+
+```bash
+curl -X POST https://api.example.com/api/users/profile-picture \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -F "profilePicture=@/path/to/avatar.jpg"
+```
+
+```json
+{
+  "success": true,
+  "message": "Profile picture uploaded successfully",
+  "data": {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "Jane Doe",
+    "email": "jane@example.com",
+    "profilePictureUrl": "/uploads/profiles/1717689700000-avatar.jpg",
+    "updatedAt": "2024-06-06T12:01:40.000Z"
+  }
+}
+```
+
+---
+
+### GET /api/users/:id
+
+Retrieve any user's public profile by their UUID. No authentication required. The `password` field is always excluded. This endpoint is used by companies to review applicant profiles.
+
+**Auth:** None
+
+#### Request
+
+<ParamField path="id" type="string (UUID)" required>
+  The UUID of the user to look up.
+</ParamField>
+
+#### Response
+
+<ResponseField name="success" type="boolean">`true` when the user is found.</ResponseField>
+<ResponseField name="data" type="object">Full User object with `password` excluded.</ResponseField>
+
+#### Example
+
+```bash
+curl https://api.example.com/api/users/a1b2c3d4-e5f6-7890-abcd-ef1234567890
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "Jane Doe",
+    "title": "Senior Frontend Developer",
+    "bio": "Passionate about building great UX.",
+    "city": "Dhaka",
+    "country": "Bangladesh",
+    "experienceLevel": "Senior",
+    "skills": ["React", "TypeScript", "Next.js"],
+    "profilePictureUrl": "/uploads/profiles/1717689700000-avatar.jpg",
+    "resumeUrl": "/uploads/resumes/1717689600000-jane-doe-resume.pdf"
+  }
+}
+```
+
+---
+
+## Error Reference
+
+| Status | Message                                              | Cause                                             |
+| ------ | ---------------------------------------------------- | ------------------------------------------------- |
+| `400`  | `Please upload a file`                               | Multipart request sent without a file attached    |
+| `400`  | `Experience items must have companyName, …`          | Experience array item is missing required fields  |
+| `401`  | `Not authorized, no token`                           | Missing `Authorization` header                    |
+| `403`  | `User role COMPANY is not authorized…`               | `COMPANY` token used on a `USER`-only route       |
+| `404`  | `User not found`                                     | No user found for the given ID or token           |

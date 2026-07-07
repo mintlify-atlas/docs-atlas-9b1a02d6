@@ -1,0 +1,121 @@
+---
+title: "Company Dashboard: Recruitment Overview and Stats"
+sidebarTitle: "Dashboard"
+description: "The company dashboard provides a snapshot of open positions, total applicants, shortlisted candidates, and recent applications for every active job listing."
+---
+
+The company dashboard at `/company-dashboard` is the central hub for every recruiter using LWS Job Portal. As soon as you log in with a **COMPANY** role account, you land here to see a real-time summary of your hiring activity — how many jobs are live, how many candidates have applied, who is waiting for review, and how many have been shortlisted — all without leaving a single screen.
+
+## Dashboard Stats
+
+The stats row at the top of the page is powered by the `DashboardStats` component, which calls `GET /api/companies/dashboard/stats`. It returns four key numbers that update every time you revisit the page.
+
+| Stat | What It Counts |
+|---|---|
+| **Active Jobs** | Jobs currently in `Active` status |
+| **Total Applicants** | Unique applicants across all your job listings |
+| **Pending Reviews** | Applications still in `New` status awaiting action |
+| **Shortlisted** | Applications you have moved to `Shortlisted` status |
+
+```json
+// GET /api/companies/dashboard/stats — example response
+{
+  "success": true,
+  "data": {
+    "totalJobs": 12,
+    "activeJobs": 5,
+    "totalApplicants": 84,
+    "totalApplications": 91,
+    "pendingReviews": 37,
+    "shortLists": 14
+  }
+}
+```
+
+<Tip>
+  Jobs with detailed descriptions receive significantly more quality applicants. Keep your postings updated with accurate requirements, compensation ranges, and benefits.
+</Tip>
+
+## Recent Applicants
+
+Below the stats row the **Recent Applicants** panel surfaces the latest applications across every job you have posted. Each entry shows the applicant's name, email, the time elapsed since they applied, and their current status badge. From this panel you can:
+
+- Click **View Profile** to open the full applicant profile at `/applicants/:applicantId`.
+- Click **Resume** to download or preview the applicant's resume in a new tab.
+- Click **Cover Letter** to open a modal displaying the applicant's cover letter text.
+- Use the **Applicant Status** dropdown to immediately update the application status without navigating away.
+
+A **View All** link in the panel header takes you to the dedicated Applicants page at `/applicants`.
+
+## Open Positions
+
+The **Open Positions** section lists all of your currently active job postings. Each listing shows the job title, type, work mode, location, and the number of applications it has received. Clicking a listing opens the public job detail page so you can verify exactly what candidates see.
+
+## Quick Actions Sidebar
+
+The sidebar on the right side of the dashboard provides one-click access to the most common company tasks.
+
+<CardGroup cols={2}>
+  <Card
+    title="Manage Jobs"
+    icon="briefcase"
+    href="/companies/job-management"
+  >
+    View, edit, filter, and delete all your job postings from a paginated table.
+  </Card>
+  <Card
+    title="Post New Job"
+    icon="plus"
+    href="/companies/job-management"
+  >
+    Open the job creation form and publish a new listing in minutes.
+  </Card>
+  <Card
+    title="View Applicants"
+    icon="users"
+    href="/companies/applicant-tracking"
+  >
+    See every candidate who has applied across all your active jobs.
+  </Card>
+  <Card
+    title="Company Settings"
+    icon="gear"
+    href="/companies/dashboard#company-settings"
+  >
+    Update your company profile, logo, contact details, and social links.
+  </Card>
+</CardGroup>
+
+## Public Company Profile
+
+Every registered company gets a public-facing profile page at `/companies/:companySlug`. Job seekers can visit this page without logging in. The profile is assembled from the data stored in the `Company` model and is served by `GET /api/companies/:slug`.
+
+### Profile Sections
+
+<Accordion title="Company Header">
+  The header displays the company **logo**, **name**, **industry**, **employee count**, and a link to the company **website**. This information comes from the `logoUrl`, `name`, `industry`, `employeeCount`, and `websiteUrl` fields of the Company model.
+</Accordion>
+
+<Accordion title="About Company">
+  The main body shows the company **description** — a free-text overview of what the company does — along with **culture and values** content surfaced by the `CompanyCultureValues` component.
+</Accordion>
+
+<Accordion title="Contact Information">
+  The sidebar on the public profile lists the company's **HR email** (`hrEmail`), **info email** (`infoEmail`), **phone**, and **address** fields (`city`, `state`, `country`, and the general `location` string).
+</Accordion>
+
+<Accordion title="Social Links">
+  Social media handles are stored as a JSON object in the `socialLinks` field (e.g. `{ "linkedin": "...", "twitter": "...", "facebook": "..." }`) and rendered by the `CompanySocialMedia` component.
+</Accordion>
+
+<Accordion title="Open Positions">
+  Active job listings are fetched from `GET /api/companies/:slug/jobs` and displayed so that visitors can apply directly from the company profile page.
+</Accordion>
+
+## Company Settings
+
+The Company Settings page is available at `/company-settings` via the quick actions sidebar.
+
+<Warning>
+  Company Settings is currently under active development. The page shows a "Development in Progress" indicator. Full profile editing — including logo upload, description, contact details, and social links — will be available in an upcoming release.
+</Warning>
